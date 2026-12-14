@@ -1,0 +1,21 @@
+# Local Postgres with the pgvector extension.
+# Host port 5434 so it does not clash with a local Postgres (5432) or Book-It (5433).
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: docmind
+      POSTGRES_PASSWORD: docmind
+      POSTGRES_DB: docmind
+    ports:
+      - "15433:5432"
+    volumes:
+      - docmind-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U docmind -d docmind"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  docmind-data:
+name: docmind
