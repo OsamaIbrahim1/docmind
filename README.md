@@ -63,6 +63,15 @@ curl -N -X POST localhost:3000/chat -H "Authorization: Bearer TOKEN" -H "Content
 | GET | `/conversations`, `/conversations/:id/messages` | history with sources |
 | GET | `/health` | database check |
 
+## Tests
+
+# unit tests (pure logic, no database)
+cd backend && npm test
+
+# end-to-end tests: real PostgreSQL + pgvector, fake AI (no API key, no Ollama)
+docker compose exec db psql -U docmind -c "CREATE DATABASE docmind_test"
+npm run test:e2e
+
 ## Choose the AI backend
 
 Embeddings and chat are configured separately in `.env` (`EMBED_PROVIDER`, `CHAT_PROVIDER`).
