@@ -5,7 +5,7 @@ import { getEnv } from '../config/env';
 import { DbService } from '../db/db.service';
 import { chunkPages } from './chunker';
 import { extractPages } from './extract';
-import { detectFileKind, safeFilename } from './file-kind';
+import { detectFileKind, safeFilename, fixMultipartFilename } from './file-kind';
 
 export interface DocumentRow {
   id: string;
@@ -39,7 +39,7 @@ export class DocumentsService {
 
     const { rows } = await this.db.query<DocumentRow>(
       `INSERT INTO documents (user_id, filename, mime, size_bytes) VALUES ($1, $2, $3, $4) RETURNING ${COLUMNS}`,
-      [userId, safeFilename(file.originalname), kind === 'pdf' ? 'application/pdf' : 'text/plain', file.size],
+      [userId, safeFilename(fixMultipartFilename(file.originalname)), kind === 'pdf' ? 'application/pdf' : 'text/plain', file.size],
     );
     const doc = rows[0];
 

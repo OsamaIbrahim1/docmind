@@ -21,6 +21,17 @@ describe('splitCitations', () => {
     expect(segs[1]).toEqual({ type: 'cite', numbers: [1, 2], raw: '[1, 2]' });
   });
 
+  it('expands ranges like [2-6]', () => {
+    const segs = splitCitations('Listed in the contents [2-6] and [1, 3-4].');
+    expect(segs[1]).toEqual({ type: 'cite', numbers: [2, 3, 4, 5, 6], raw: '[2-6]' });
+    expect(segs[3]).toEqual({ type: 'cite', numbers: [1, 3, 4], raw: '[1, 3-4]' });
+  });
+
+  it('keeps absurd or backwards ranges as endpoints', () => {
+    expect((splitCitations('[6-2]')[0] as any).numbers).toEqual([6, 2]);
+    expect((splitCitations('[1-99]')[0] as any).numbers).toEqual([1, 99]);
+  });
+
   it('ignores brackets that are not citations', () => {
     expect(splitCitations('array[i] and [abc] and [1234]')).toEqual([{ type: 'text', value: 'array[i] and [abc] and [1234]' }]);
   });

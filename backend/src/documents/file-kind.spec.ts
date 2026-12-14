@@ -1,4 +1,4 @@
-import { detectFileKind, safeFilename } from './file-kind';
+import { detectFileKind, fixMultipartFilename, safeFilename } from './file-kind';
 
 describe('detectFileKind', () => {
   it('detects PDFs by magic bytes even with a wrong extension', () => {
@@ -28,5 +28,20 @@ describe('safeFilename', () => {
   it('falls back for empty names and caps the length', () => {
     expect(safeFilename('')).toBe('document');
     expect(safeFilename('a'.repeat(500))).toHaveLength(150);
+  });
+});
+
+describe('fixMultipartFilename', () => {
+  it('repairs UTF-8 names that were read as latin1', () => {
+    const arabic = 'سيرة ذاتية.pdf';
+    const garbled = Buffer.from(arabic, 'utf8').toString('latin1');
+    expect(fixMultipartFilename(garbled)).toBe(arabic);
+  });
+  it('leaves ASCII and already-correct Unicode names alone', () => {
+    expect(fixMultipartFilename('Osama Ibrahim.pdf')).toBe('Osama Ibrahim.pdf');
+    expect(fixMultipartFilename('سيرة.pdf')).toBe('سيرة.pdf');
+  });
+  it('leaves names that are not valid UTF-8 when re-decoded', () => {
+    expect(fixMultipartFilename('caf\u00e9.pdf')).toBe('caf\u00e9.pdf');
   });
 });
