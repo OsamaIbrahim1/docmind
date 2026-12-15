@@ -61,6 +61,36 @@ describe('loadEnv', () => {
     expect(ok.OPENAI_BASE_URL).toBe('https://api.groq.com/openai/v1');
   });
 
+  it('reads the optional embedding dimensions and task names', () => {
+    const e = loadEnv({ ...base, OPENAI_EMBED_DIMENSIONS: '768', OPENAI_EMBED_TASKS: ' retrieval.passage , retrieval.query ' });
+    expect(e.OPENAI_EMBED_DIMENSIONS).toBe(768);
+    expect(e.OPENAI_EMBED_TASKS).toBe('retrieval.passage,retrieval.query');
+    expect(loadEnv(base).OPENAI_EMBED_DIMENSIONS).toBe(0);
+    expect(loadEnv(base).OPENAI_EMBED_TASKS).toBe('');
+    expect(() => loadEnv({ ...base, OPENAI_EMBED_TASKS: 'only-one' })).toThrow(/OPENAI_EMBED_TASKS/);
+  });
+
+  it('lets embeddings use a different service than chat', () => {
+    const e = loadEnv({
+      ...base,
+      EMBED_PROVIDER: 'openai',
+      CHAT_PROVIDER: 'openai',
+      OPENAI_BASE_URL: 'https://chat.example/v1',
+      OPENAI_API_KEY: 'chat-key',
+      OPENAI_CHAT_MODEL: 'c',
+      OPENAI_EMBED_BASE_URL: 'https://embed.example/v1/',
+      OPENAI_EMBED_API_KEY: 'embed-key',
+      OPENAI_EMBED_MODEL: 'e',
+    });
+    expect(e.OPENAI_EMBED_BASE_URL).toBe('https://embed.example/v1');
+    // embeddings on their own service need their own key
+    expect(() =>
+      loadEnv({ ...base, EMBED_PROVIDER: 'openai', CHAT_PROVIDER: 'ollama', OPENAI_EMBED_BASE_URL: 'https://e/v1', OPENAI_EMBED_MODEL: 'e' }),
+    ).toThrow(/OPENAI_EMBED_API_KEY/);
+    // embeddings only, on the shared settings
+    expect(() => loadEnv({ ...base, EMBED_PROVIDER: 'openai', CHAT_PROVIDER: 'ollama', OPENAI_EMBED_MODEL: 'e' })).toThrow(/OPENAI_BASE_URL/);
+  });
+
   it('rejects an unknown provider', () => {
     expect(() => loadEnv({ ...base, CHAT_PROVIDER: 'claude' })).toThrow(/CHAT_PROVIDER must be one of/);
   });

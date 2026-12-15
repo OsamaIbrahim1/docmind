@@ -19,23 +19,33 @@ export class OpenAiCompatService implements AiProvider {
     return `openai:${getEnv().OPENAI_EMBED_MODEL}:${EMBEDDING_DIMENSIONS}`;
   }
 
-  private headers() {
-    return { Authorization: `Bearer ${getEnv().OPENAI_API_KEY}` };
+  private headers(key = getEnv().OPENAI_API_KEY) {
+    return { Authorization: `Bearer ${key}` };
   }
 
   async embed(texts: string[], kind: EmbedKind): Promise<number[][]> {
-    const { OPENAI_BASE_URL, OPENAI_EMBED_MODEL } = getEnv();
+    const env = getEnv();
+    const { OPENAI_EMBED_MODEL, OPENAI_EMBED_DIMENSIONS, OPENAI_EMBED_TASKS } = env;
+    // Embeddings may live on a different service than chat (e.g. chat on Groq, embeddings on Jina).
+    const baseUrl = env.OPENAI_EMBED_BASE_URL || env.OPENAI_BASE_URL;
+    const apiKey = env.OPENAI_EMBED_BASE_URL ? env.OPENAI_EMBED_API_KEY : env.OPENAI_API_KEY;
     const out: number[][] = [];
     for (let i = 0; i < texts.length; i += BATCH_SIZE) {
       const batch = texts.slice(i, i + BATCH_SIZE);
       const res = await postWithRetry(
-        `${OPENAI_BASE_URL}/embeddings`,
-        this.headers(),
+        `${baseUrl}/embeddings`,
+        this.headers(apiKey),
         {
           model: OPENAI_EMBED_MODEL,
           input: batch.map((t) => withEmbedPrefix(OPENAI_EMBED_MODEL, kind, t)),
-          // OpenAI's text-embedding-3 models can shrink their output. Other models ignore or reject this field.
-          ...(OPENAI_EMBED_MODEL.startsWith('text-embedding-3') ? { dimensions: EMBEDDING_DIMENSIONS } : {}),
+          // Models that can shrink their output (text-embedding-3, Jina v3 ...) need to be told. Others reject the field,
+          // so it is sent only when OPENAI_EMBED_DIMENSIONS is set (text-embedding-3 is the one built-in exception).
+          ...(OPENAI_EMBED_DIMENSIONS
+            ? { dimensions: OPENAI_EMBED_DIMENSIONS }
+            : OPENAI_EMBED_MODEL.startsWith('text-embedding-3')
+              ? { dimensions: EMBEDDING_DIMENSIONS }
+              : {}),
+          ...(OPENAI_EMBED_TASKS ? { task: OPENAI_EMBED_TASKS.split(',')[kind === 'query' ? 1 : 0] } : {}),
         },
         { label: 'AI provider' },
       );

@@ -79,6 +79,11 @@ export class DocumentsService {
         );
       });
     } catch (err: any) {
+      if (err?.code === '23503') {
+        // foreign key violation: the document (or its owner) was deleted while it was being processed. Nothing to save.
+        this.logger.warn(`Document ${documentId} was deleted while processing, discarding the result`);
+        return;
+      }
       this.logger.error(`Processing ${documentId} failed: ${err?.message}`);
       await this.fail(documentId, 'Processing failed. Please try again in a minute.');
     }

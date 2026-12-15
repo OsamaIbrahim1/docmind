@@ -20,6 +20,13 @@ export interface Env {
   OPENAI_API_KEY: string;
   OPENAI_CHAT_MODEL: string;
   OPENAI_EMBED_MODEL: string;
+  /** Optional: a different service for embeddings than for chat (e.g. chat on Groq, embeddings on Jina). */
+  OPENAI_EMBED_BASE_URL: string;
+  OPENAI_EMBED_API_KEY: string;
+  /** Sent as `dimensions` when set (providers that can shrink their output, e.g. text-embedding-3, Jina). 0 = do not send. */
+  OPENAI_EMBED_DIMENSIONS: number;
+  /** "passage,query" task names for providers that want one (Jina: retrieval.passage,retrieval.query). Empty = do not send. */
+  OPENAI_EMBED_TASKS: string;
   CORS_ORIGIN: string;
   MAX_UPLOAD_MB: number;
   MAX_DOCS_PER_USER: number;
@@ -46,6 +53,15 @@ function provider(src: NodeJS.ProcessEnv, key: string): Provider {
   return v;
 }
 
+function embedTasks(raw: string | undefined): string {
+  const v = (raw || '').trim();
+  if (!v) return '';
+  if (v.split(',').filter((x) => x.trim()).length !== 2) {
+    throw new Error('OPENAI_EMBED_TASKS must be two names separated by a comma: "<for documents>,<for questions>"');
+  }
+  return v.split(',').map((x) => x.trim()).join(',');
+}
+
 /** Pure on purpose: takes the environment as an argument so it can be unit tested. */
 export function loadEnv(src: NodeJS.ProcessEnv = process.env): Env {
   const NODE_ENV = src.NODE_ENV || 'development';
@@ -64,8 +80,12 @@ export function loadEnv(src: NodeJS.ProcessEnv = process.env): Env {
 
   // Only ask for the settings of providers that are actually selected.
   const GEMINI_API_KEY = NODE_ENV === 'test' ? src.GEMINI_API_KEY || 'test' : uses('gemini') ? need('GEMINI_API_KEY') : src.GEMINI_API_KEY || '';
-  const OPENAI_BASE_URL = uses('openai') ? need('OPENAI_BASE_URL') : src.OPENAI_BASE_URL || '';
-  const OPENAI_API_KEY = uses('openai') ? need('OPENAI_API_KEY') : src.OPENAI_API_KEY || '';
+  const embedElsewhere = !!src.OPENAI_EMBED_BASE_URL; // embeddings use their own base URL and key
+  const needsShared = CHAT_PROVIDER === 'openai' || (EMBED_PROVIDER === 'openai' && !embedElsewhere);
+  const OPENAI_BASE_URL = needsShared ? need('OPENAI_BASE_URL') : src.OPENAI_BASE_URL || '';
+  const OPENAI_API_KEY = needsShared ? need('OPENAI_API_KEY') : src.OPENAI_API_KEY || '';
+  const OPENAI_EMBED_BASE_URL = EMBED_PROVIDER === 'openai' && embedElsewhere ? need('OPENAI_EMBED_BASE_URL') : src.OPENAI_EMBED_BASE_URL || '';
+  const OPENAI_EMBED_API_KEY = EMBED_PROVIDER === 'openai' && embedElsewhere ? need('OPENAI_EMBED_API_KEY') : src.OPENAI_EMBED_API_KEY || '';
   const OPENAI_CHAT_MODEL = CHAT_PROVIDER === 'openai' ? need('OPENAI_CHAT_MODEL') : src.OPENAI_CHAT_MODEL || '';
   const OPENAI_EMBED_MODEL = EMBED_PROVIDER === 'openai' ? need('OPENAI_EMBED_MODEL') : src.OPENAI_EMBED_MODEL || '';
   if (missing.length) throw new Error(`Missing required environment variables: ${missing.join(', ')}`);
@@ -89,6 +109,10 @@ export function loadEnv(src: NodeJS.ProcessEnv = process.env): Env {
     OPENAI_API_KEY,
     OPENAI_CHAT_MODEL,
     OPENAI_EMBED_MODEL,
+    OPENAI_EMBED_BASE_URL: OPENAI_EMBED_BASE_URL.replace(/\/+$/, ''),
+    OPENAI_EMBED_API_KEY,
+    OPENAI_EMBED_DIMENSIONS: int(src, 'OPENAI_EMBED_DIMENSIONS', 0, 0, 4096),
+    OPENAI_EMBED_TASKS: embedTasks(src.OPENAI_EMBED_TASKS),
     CORS_ORIGIN: src.CORS_ORIGIN || 'http://localhost:3001',
     MAX_UPLOAD_MB: int(src, 'MAX_UPLOAD_MB', 10, 1, 50),
     MAX_DOCS_PER_USER: int(src, 'MAX_DOCS_PER_USER', 20, 1, 1000),

@@ -1,6 +1,13 @@
 import { splitCitations } from '@/lib/citations';
 import type { ChatMessage } from '@/lib/types';
 
+/** **bold** from the model becomes <strong>. Everything else stays plain text (React escapes it). */
+function withBold(text: string) {
+  return text.split(/(\*\*[^*\n]+\*\*)/g).map((part, i) =>
+    part.startsWith('**') && part.endsWith('**') && part.length > 4 ? <strong key={i}>{part.slice(2, -2)}</strong> : part,
+  );
+}
+
 export function Message({ m }: { m: ChatMessage }) {
   const sources = m.sources ?? [];
   return (
@@ -9,7 +16,7 @@ export function Message({ m }: { m: ChatMessage }) {
         {m.role === 'assistant'
           ? splitCitations(m.content).map((s, i) =>
               s.type === 'text' ? (
-                <span key={i}>{s.value}</span>
+                <span key={i}>{withBold(s.value)}</span>
               ) : (
                 <sup key={i} className="cite" title={s.numbers.map((n) => sources.find((x) => x.n === n)?.filename ?? '').join(', ')}>
                   {s.numbers.join(', ')}

@@ -2,12 +2,18 @@
 
 Upload a PDF or text file, then ask questions about it. Answers stream in word by word and every claim points back to the page it came from.
 
-**Status:** backend (week 1). The Next.js frontend is next.
+![Chat with citations](docs/chat-citations.png)
+
+| Sign in | API docs (Swagger) |
+| --- | --- |
+| ![Sign in](docs/login.png) | ![Swagger](docs/swagger.png) |
+
+**Status:** backend and web app work locally. A hosted demo is not set up yet (see [DEPLOY.md](DEPLOY.md)).
 
 ## How it works
 
 ```
-upload ──> extract text per page ──> split into overlapping chunks ──> embed (Gemini) ──> store in PostgreSQL + pgvector
+upload ──> extract text per page ──> split into overlapping chunks ──> embed ──> store in PostgreSQL + pgvector
 question ──> embed ──> nearest chunks (cosine, this user only) ──> prompt with numbered sources ──> stream the answer (SSE)
 ```
 
@@ -18,22 +24,31 @@ question ──> embed ──> nearest chunks (cosine, this user only) ──> p
 
 ## Stack
 
-NestJS 10, TypeScript, PostgreSQL 16 + pgvector (HNSW, cosine), JWT auth, Swagger. The AI backend is pluggable: Google Gemini, local Ollama, or any OpenAI-compatible service (Groq, OpenRouter, Mistral...).
+**Backend:** NestJS 10, TypeScript, PostgreSQL 16 + pgvector (HNSW, cosine), JWT auth, Swagger, Server-Sent Events.
+**Frontend:** Next.js 15 (App Router), React 19, plain CSS.
+The AI backend is pluggable: Google Gemini, local Ollama, or any OpenAI-compatible service (Groq, OpenRouter, Mistral...).
 
 ## Run it locally
 
 You need Node 20+, Docker, and one AI option (see "Choose the AI backend" below).
 
 ```bash
+# 1. API
 cd backend
 docker compose up -d            # Postgres + pgvector on port 15433
 cp .env.example .env            # Windows: copy .env.example .env
 # edit .env: set JWT_SECRET (32+ chars) and choose the AI backend
 npm install
-npm run start:dev
+npm run start:dev               # http://localhost:3000  (Swagger at /docs)
+
+# 2. Web app, in a second terminal
+cd frontend
+cp .env.local.example .env.local   # NEXT_PUBLIC_API_URL must match the API port
+npm install
+npm run dev                        # http://localhost:3001
 ```
 
-Open http://localhost:3000/docs (Swagger). The tables are created on startup from `sql/`.
+The tables are created on startup from `sql/`. Open http://localhost:3001, create an account, upload a PDF and ask a question.
 
 Quick test with curl:
 
@@ -62,15 +77,6 @@ curl -N -X POST localhost:3000/chat -H "Authorization: Bearer TOKEN" -H "Content
 | POST | `/chat` | Server-Sent Events: `sources`, `token` (many), `done` or `error` |
 | GET | `/conversations`, `/conversations/:id/messages` | history with sources |
 | GET | `/health` | database check |
-
-## Tests
-
-# unit tests (pure logic, no database)
-cd backend && npm test
-
-# end-to-end tests: real PostgreSQL + pgvector, fake AI (no API key, no Ollama)
-docker compose exec db psql -U docmind -c "CREATE DATABASE docmind_test"
-npm run test:e2e
 
 ## Choose the AI backend
 
@@ -125,20 +131,36 @@ location /api/ {
 }
 ```
 
-## Tests
 
-```bash
-cd backend && npm test
-```
+## Security notes
 
-Unit tests cover the chunker, file-type detection, the SSE parser, the prompt builder, vector helpers and environment validation.
+- Passwords are hashed with bcrypt (cost 12). Login takes the same time whether or not the email exists.
+- Every database query filters by `user_id`. A document id that belongs to someone else returns 404, not 403.
+- The file type is decided from the file's content, not its name or `Content-Type`.
+- Error messages from AI providers contain the HTTP status and host only, never the response body or any key.
+- The JWT is stored in `localStorage` in the web app. That is simple, but readable by any XSS. An httpOnly cookie is the stricter choice for production.
 
 ## Known limits (on purpose, for now)
 
 - Processing runs inside the API process. A restart during processing leaves a document in `processing`. A queue (BullMQ) is the fix.
 - Scanned PDFs (images only) are rejected, there is no OCR.
-- Free-tier Gemini has rate limits. The client retries 429/5xx with backoff, then reports a friendly error.
+- Free AI tiers have rate limits. The client retries 429/5xx with backoff, then reports a friendly error.
+- Answers in Arabic depend on the model: small local models and English-only embedding models do poorly on Arabic documents.
 - Only the last 6 messages are sent as conversation history.
+
+## Tests
+
+```bash
+# unit tests (pure logic, no database)
+cd backend && npm test
+
+# end-to-end tests: real PostgreSQL + pgvector, fake AI (no API key, no Ollama)
+docker compose exec db psql -U docmind -c "CREATE DATABASE docmind_test"
+npm run test:e2e
+```
+
+The e2e suite covers registration and login, upload and background processing, streaming chat with citations,
+isolation between two users (documents, conversations and retrieval), prompt-injection escaping and cascading deletes.
 
 ## License
 

@@ -1,0 +1,41 @@
+# Render Blueprint: creates the API as a free web service.
+# The database is NOT created here: Render's free Postgres expires after 30 days, so use Neon (see DEPLOY.md).
+services:
+  - type: web
+    name: docmind-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci && npm run build
+    startCommand: node dist/main
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: JWT_SECRET
+        generateValue: true
+      # Secrets and URLs: filled in once in the Render dashboard (never committed).
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: EMBED_PROVIDER
+        value: openai
+      - key: CHAT_PROVIDER
+        value: openai
+      - key: OPENAI_BASE_URL
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_CHAT_MODEL
+        sync: false
+      - key: OPENAI_EMBED_BASE_URL
+        sync: false
+      - key: OPENAI_EMBED_API_KEY
+        sync: false
+      - key: OPENAI_EMBED_MODEL
+        sync: false
+      - key: OPENAI_EMBED_DIMENSIONS
+        value: 768
+      - key: OPENAI_EMBED_TASKS
+        sync: false
