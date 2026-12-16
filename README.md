@@ -8,7 +8,9 @@ Upload a PDF or text file, then ask questions about it. Answers stream in word b
 | --- | --- |
 | ![Sign in](docs/login.png) | ![Swagger](docs/swagger.png) |
 
-**Status:** backend and web app work locally. A hosted demo is not set up yet (see [DEPLOY.md](DEPLOY.md)).
+**Live demo:** https://docmind-eight-lovat.vercel.app  (API docs: https://docmind-api-120l.onrender.com/docs)
+
+The demo runs on free tiers (Vercel, Render, Neon, Groq, Cloudflare Workers AI). The API sleeps when idle, so the first request after a pause can take about a minute. The demo's embedding model is English-only, so upload English documents. Please do not upload private files: the demo is public. Deployment steps are in [DEPLOY.md](DEPLOY.md).
 
 ## How it works
 
@@ -87,6 +89,8 @@ Embeddings and chat are configured separately in `.env` (`EMBED_PROVIDER`, `CHAT
 | `gemini` | Google account | free tier | best quality of the free options, has rate limits |
 | `ollama` | none | free | runs on your computer. Small local models answer less well, especially in Arabic |
 | `openai` (Groq, OpenRouter, Mistral...) | email | free tiers exist | limits and models change often, check the provider's page |
+
+The live demo uses Groq for answers and Cloudflare Workers AI (`@cf/baai/bge-base-en-v1.5`, 768 dimensions, English only) for embeddings, set with `OPENAI_EMBED_BASE_URL`, `OPENAI_EMBED_API_KEY` and `OPENAI_EMBED_MODEL`.
 
 **No accounts at all (Ollama):**
 

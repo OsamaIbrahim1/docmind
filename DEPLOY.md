@@ -4,7 +4,7 @@
 Vercel (Next.js)  ──►  Render (NestJS API)  ──►  Neon (PostgreSQL + pgvector)
                               │
                               ├──►  Groq   (chat, streaming)
-                              └──►  Jina   (embeddings, 768 dimensions)
+                              └──►  Cloudflare Workers AI (embeddings, 768 dimensions)
 ```
 
 Free tiers change. Check each provider's current limits before relying on them.
@@ -23,10 +23,11 @@ The first start of the API runs `CREATE EXTENSION vector` and the SQL migrations
 
 - **Chat: Groq.** Create a key in the Groq console. Pick a current chat model from the console's model list.
   Base URL: `https://api.groq.com/openai/v1`.
-- **Embeddings: Jina.** Create a key at jina.ai. Base URL `https://api.jina.ai/v1`, model `jina-embeddings-v3`,
-  dimensions `768`, tasks `retrieval.passage,retrieval.query`.
-  The database column is `vector(768)`, so the model must be able to return exactly 768 numbers.
-  If the API rejects `768`, the upload fails with a clear message: change the model, not the column.
+- **Embeddings: Cloudflare Workers AI.** In the Cloudflare dashboard copy your Account ID and create an API token
+  from the "Workers AI" template. Base URL `https://api.cloudflare.com/client/v4/accounts/<account id>/ai/v1`,
+  model `@cf/baai/bge-base-en-v1.5` (English only). Leave `OPENAI_EMBED_DIMENSIONS` and `OPENAI_EMBED_TASKS` empty.
+  The database column is `vector(768)`, so the model must return exactly 768 numbers.
+  Another provider works too if it returns 768 numbers: change the model, not the column.
 
 Test the pair on your computer first (put the values in `backend/.env`, not in the shell history):
 
@@ -36,11 +37,10 @@ CHAT_PROVIDER=openai
 OPENAI_BASE_URL=https://api.groq.com/openai/v1
 OPENAI_API_KEY=<groq key>
 OPENAI_CHAT_MODEL=<model from the Groq console>
-OPENAI_EMBED_BASE_URL=https://api.jina.ai/v1
-OPENAI_EMBED_API_KEY=<jina key>
-OPENAI_EMBED_MODEL=jina-embeddings-v3
-OPENAI_EMBED_DIMENSIONS=768
-OPENAI_EMBED_TASKS=retrieval.passage,retrieval.query
+# Cloudflare Workers AI (English only, 768 dimensions). Leave DIMENSIONS and TASKS empty.
+OPENAI_EMBED_BASE_URL=https://api.cloudflare.com/client/v4/accounts/<account id>/ai/v1
+OPENAI_EMBED_API_KEY=<Workers AI token>
+OPENAI_EMBED_MODEL=@cf/baai/bge-base-en-v1.5
 ```
 
 Documents are tied to the embedding model that indexed them (`embedding_model` column). After switching providers,
